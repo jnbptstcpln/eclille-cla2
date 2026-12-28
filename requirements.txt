@@ -24,3 +24,4 @@ urllib3==2.6.3
 gunicorn==23.0.0
 whitenoise==6.12.0
 django-oauth-toolkit==3.4.1
+phonenumbers==9.0.46

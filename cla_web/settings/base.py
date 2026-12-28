@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     'cla_auth.apps.ClaAuthConfig',
     'cla_public.apps.ClaPublicConfig',
     'cla_ticketing.apps.ClaTicketingConfig',
+    'cla_payment.apps.ClaPaymentConfig',
     'cla_registration.apps.ClaRegistrationConfig',
     'cla_member.apps.ClaMemberConfig',
     'cla_association.apps.ClaAssociationConfig',
@@ -266,3 +267,6 @@ LOGGING = {
     "root": {"handlers": ["console", "journal"], "level": "WARNING"},
 }
 ERROR_RETENTION_DAYS = config("ERROR_RETENTION_DAYS", 90, cast=int)  # pour les erreurs réglées
+
+# Suivi des paiements : les noms, téléphones et e-mails venant de Lydia sont effacés ce nombre de jours après l'événement
+PAYMENT_RETENTION_DAYS = config("PAYMENT_RETENTION_DAYS", 180, cast=int)
