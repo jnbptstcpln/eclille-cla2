@@ -1,0 +1,19 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'cla_payment/tracking.css' %}?v={{ project_version }}">
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} payment-tracking{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block content_title %}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Accueil</a>
+    &rsaquo; <a href="{{ ticketing.admin_list_url }}">{{ opts.verbose_name_plural|capfirst }}</a>
+    &rsaquo; <a href="{{ ticketing.admin_url }}">{{ event }}</a>
+    &rsaquo; {% block tracking_breadcrumb %}<a href="{{ dashboard_url }}">Paiements</a> &rsaquo; {{ title }}{% endblock %}
+</div>
+{% endblock %}

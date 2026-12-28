@@ -28,6 +28,7 @@ urlpatterns = [
     path("sante/", sante, name="sante"),  # Healthcheck Coolify
 
     path("admin/login/", login),  # Override default login
+    path("admin/paiements/", include("cla_payment.urls")),
     path("admin/", admin.site.urls),
     # Dependencies
     path("summernote/", include("django_summernote.urls")),

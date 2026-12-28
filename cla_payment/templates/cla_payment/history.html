@@ -1,0 +1,29 @@
+{% extends "cla_payment/_layout.html" %}
+
+{% block content %}
+<div class="pt pt-narrow">
+    <header class="pt-head">
+        <div>
+            <h1>Historique : {{ event }}</h1>
+            <p class="pt-muted">Imports et décisions des organisateurs</p>
+        </div>
+    </header>
+    <ol class="pt-card pt-history">
+        {% for entry in page %}
+            <li>
+                <p>{{ entry.message }}</p>
+                <small class="pt-muted">{{ entry.created_on|date:"j F Y à H:i" }}{% if entry.user %}, {{ entry.user.get_full_name|default:entry.user.username }}{% endif %}</small>
+            </li>
+        {% empty %}
+            <li>Rien pour l'instant.</li>
+        {% endfor %}
+    </ol>
+    {% if page.paginator.num_pages > 1 %}
+        <nav class="pt-pages" aria-label="Pages">
+            {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Précédent</a>{% endif %}
+            <span>Page {{ page.number }} sur {{ page.paginator.num_pages }}</span>
+            {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Suivant</a>{% endif %}
+        </nav>
+    {% endif %}
+</div>
+{% endblock %}

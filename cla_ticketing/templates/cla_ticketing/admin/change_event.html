@@ -32,6 +32,11 @@
                     {% block object-tools-items %}
                         {% if has_change_permission %}
                             <li>
+                                <a href="{% url "cla_payment:dashboard" "evenement" original.pk %}">
+                                    Paiements
+                                </a>
+                            </li>
+                            <li>
                                 <a href="{% url "admin:cla_ticketing_event_export" original.pk %}">
                                     Exporter
                                 </a>

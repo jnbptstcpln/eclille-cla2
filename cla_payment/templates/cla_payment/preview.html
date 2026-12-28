@@ -1,0 +1,76 @@
+{% extends "cla_payment/_layout.html" %}
+{% load payment %}
+
+{% block content %}
+<div class="pt pt-narrow">
+    <header class="pt-head">
+        <div>
+            <h1>Vérifier avant d'importer</h1>
+            <p class="pt-muted">{{ draft.file_name }}, pour « {{ draft.source }} »</p>
+        </div>
+    </header>
+
+    {% if error %}
+        <p class="pt-alert pt-missing">{{ error }}</p>
+    {% else %}
+        {% if duplicate %}
+            <p class="pt-alert pt-check">La plupart de ces paiements existent déjà dans « {{ duplicate }} ». Si c'est la même billetterie, annulez et choisissez « {{ duplicate }} » : sinon, ils compteront deux fois.</p>
+        {% endif %}
+        {% if many_removed %}
+            <p class="pt-alert pt-check">{{ stats.removed }} paiements déjà importés ne sont pas dans ce fichier. Vérifiez que c'est bien l'export complet de « {{ draft.source }} ».</p>
+        {% endif %}
+        {% if undated %}
+            <p class="pt-alert pt-check">Date illisible pour {{ undated }} paiement{{ undated|pluralize }}. L'import reste possible.</p>
+        {% endif %}
+
+        <section class="pt-card">
+            <h2>Dans ce fichier</h2>
+            <dl class="pt-figures">
+                <div><dt>Paiements</dt><dd>{{ stats.rows }}</dd></div>
+                <div><dt>Total</dt><dd>{{ stats.total|euros }}</dd></div>
+                <div><dt>Nouveaux</dt><dd>{{ stats.new }}</dd></div>
+                <div><dt>Déjà connus</dt><dd>{{ stats.known|add:stats.restored }}</dd></div>
+                <div><dt>Disparus</dt><dd>{{ stats.removed }}</dd></div>
+            </dl>
+            <ul class="pt-types">
+                {% for type in types %}<li><span>{{ type.name }}, {{ type.amount|euros }}</span><b>{{ type.count }}</b></li>{% endfor %}
+            </ul>
+        </section>
+
+        <section class="pt-card">
+            <h2>Résultat après l'import</h2>
+            <ul class="pt-outcome">
+                {% for item in statuses %}
+                    <li class="pt-{{ item.key }}"><b>{{ item.count }}</b><span><i class="pt-dot" aria-hidden="true"></i>{{ item.label }}</span></li>
+                {% endfor %}
+            </ul>
+            <p>« A payé » sera coché pour {{ to_mark }} inscription{{ to_mark|pluralize }}.</p>
+        </section>
+    {% endif %}
+
+    <details class="pt-card" {% if error %}open{% endif %}>
+        <summary>Colonnes reconnues</summary>
+        <form method="post" class="pt-columns">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="columns">
+            {% for column in columns %}
+                <label>
+                    <span>{{ column.label }}</span>
+                    <select name="{{ column.field }}">
+                        <option value="">Absent du fichier</option>
+                        {% for header in headers %}{% if header %}<option value="{{ header }}" {% if header == column.selected %}selected{% endif %}>{{ header }}</option>{% endif %}{% endfor %}
+                    </select>
+                </label>
+            {% endfor %}
+            {% if ignored %}<p class="pt-muted">Colonnes ignorées et non conservées : {{ ignored|join:", " }}</p>{% endif %}
+            <button type="submit" class="pt-button pt-secondary">Appliquer ces colonnes</button>
+        </form>
+    </details>
+
+    <form method="post" class="pt-actions">
+        {% csrf_token %}
+        {% if not error %}<button type="submit" name="action" value="confirm" class="pt-button">Importer {{ stats.rows }} paiement{{ stats.rows|pluralize }}</button>{% endif %}
+        <button type="submit" name="action" value="cancel" class="pt-button pt-secondary">Annuler</button>
+    </form>
+</div>
+{% endblock %}

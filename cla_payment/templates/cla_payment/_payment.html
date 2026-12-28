@@ -1,0 +1,14 @@
+{% load payment %}
+{# Un paiement Lydia. Paramètre : payment #}
+<dl class="pt-details">
+    <div><dt>Montant</dt><dd>{{ payment.amount|euros }}</dd></div>
+    <div><dt>Place achetée</dt><dd>{{ payment.ticket_type|default:"Non précisée" }}</dd></div>
+    <div><dt>Nom sur Lydia</dt><dd>{{ payment.full_name }}</dd></div>
+    <div><dt>Téléphone</dt><dd>{{ payment.phone|default:"Non renseigné" }}</dd></div>
+    <div><dt>E-mail</dt><dd>{{ payment.email|default:"Non renseigné" }}</dd></div>
+    <div><dt>Payé le</dt><dd>{{ payment.paid_on|date:"j F Y à H:i"|default:"Date inconnue" }}</dd></div>
+    <div><dt>Billetterie</dt><dd>{{ payment.source }}</dd></div>
+    {% if payment.decided_on %}
+        <div><dt>Dernière décision</dt><dd>{{ payment.get_decision_display }}{% if payment.decided_by %}, par {{ payment.decided_by.get_full_name|default:payment.decided_by.username }}{% endif %}</dd></div>
+    {% endif %}
+</dl>

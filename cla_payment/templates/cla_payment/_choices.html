@@ -1,0 +1,15 @@
+{% load payment %}
+{# Inscriptions auxquelles associer un paiement. Paramètres : options, payment #}
+<ul class="pt-choices">
+    {% for option in options %}
+        <li>
+            <form method="post" action="{% url 'cla_payment:payment' ticketing.kind event.pk payment.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="assign">
+                <input type="hidden" name="registration" value="{{ option.registration.pk }}">
+                <span><strong>{{ option.registration }}</strong><small>{{ option.place }}{% if option.expected is not None %}, {{ option.expected|euros }}{% endif %} · {{ option.label }}</small></span>
+                <button type="submit" class="pt-button">Associer</button>
+            </form>
+        </li>
+    {% endfor %}
+</ul>
