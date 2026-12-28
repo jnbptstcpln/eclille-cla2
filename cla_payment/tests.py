@@ -2,10 +2,12 @@ from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 from django.contrib.auth.models import Permission, User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
+from django.db import connections
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -16,7 +18,7 @@ from cla_payment.csv_reader import (
     CsvError, PaymentRow, decode, guess_mapping, parse_amount, parse_date, read_rows, read_table,
 )
 from cla_payment.matching import Directory, Match, Person
-from cla_payment.models import Payment, PaymentImport, PaymentLog, PaymentSource
+from cla_payment.models import PaidMark, Payment, PaymentImport, PaymentLog, PaymentSource
 from cla_payment.normalization import normalize_email, normalize_phone, same_name
 from cla_payment.report import Report, Status, euros
 from cla_payment.ticketing import EventTicketing, PartyTicketing
@@ -463,6 +465,20 @@ class PartyPagesTest(TestCase):
         file = SimpleUploadedFile("photo.csv", b"\x00\x01")
         self.assertContains(self.client.post(self.url("upload"), {"file": file}, follow=True), "pas un CSV")
         self.assertEqual(PaymentSource.objects.count(), 0)
+
+    def test_deletion_on_mysql(self):
+        """MySQL (préprod, prod) : Django vide les liens avant de supprimer. SQLite ne le fait pas, on l'imite ici."""
+        self.upload("lydia-1.csv")
+        self.confirm()
+        with patch.object(connections["default"].features, "can_defer_constraint_checks", False):
+            marks = PaidMark.objects.count()
+            PaidMark.objects.first().party_registration.delete()
+            self.assertEqual(PaidMark.objects.count(), marks - 1)
+            self.assertEqual(Payment.objects.count(), 10)
+            call_command("demo_paiements", stdout=StringIO())  # remplace la fausse soirée et ses imports
+        self.assertEqual(DancingParty.objects.count(), 1)
+        for model in (PaymentSource, PaymentImport, Payment, PaidMark, PaymentLog):
+            self.assertEqual(model.objects.count(), 0, model)
 
     def test_old_drafts_are_deleted(self):
         self.upload("lydia-1.csv")

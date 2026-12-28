@@ -6,7 +6,6 @@ Le résultat du rapprochement n'est pas enregistré : il est recalculé à chaqu
 """
 from django.contrib.auth.models import User
 from django.db import models
-from django.db.models import Q
 
 from cla_ticketing.models import (
     DancingParty,
@@ -16,14 +15,13 @@ from cla_ticketing.models import (
 )
 
 
-def exactly_one(first, second):
-    return Q(**{f"{first}__isnull": False, f"{second}__isnull": True}) | Q(
-        **{f"{first}__isnull": True, f"{second}__isnull": False}
-    )
-
-
 class TicketingLink(models.Model):
-    """Rattachement à une billetterie du site : soit un événement, soit une soirée dansante."""
+    """
+    Rattachement à une billetterie du site : soit un événement, soit une soirée dansante.
+
+    Pas de CheckConstraint pour l'imposer : sur MySQL, Django vide ces liens juste avant de supprimer la ligne,
+    et la contrainte empêcherait de supprimer l'événement. Même chose pour PaidMark.
+    """
 
     class Meta:
         abstract = True
@@ -37,9 +35,6 @@ class PaymentSource(TicketingLink):
 
     class Meta:
         ordering = ("pk",)
-        constraints = [
-            models.CheckConstraint(condition=exactly_one("event", "party"), name="payment_source_one_ticketing"),
-        ]
 
     name = models.CharField(max_length=100, verbose_name="Nom de la billetterie Lydia")
     # Correspondance des colonnes validée au dernier import : {"phone": "Mobile phone number", ...}
@@ -131,13 +126,6 @@ class PaidMark(models.Model):
     Inscription dont la case « A payé » a été cochée par ce module.
     Permet de la décocher si le paiement disparaît, sans jamais toucher aux cases cochées à la main.
     """
-
-    class Meta:
-        constraints = [
-            models.CheckConstraint(
-                condition=exactly_one("event_registration", "party_registration"), name="paid_mark_one_registration"
-            ),
-        ]
 
     event_registration = models.OneToOneField(
         EventRegistration, on_delete=models.CASCADE, null=True, related_name="+"
