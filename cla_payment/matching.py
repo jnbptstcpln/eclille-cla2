@@ -61,21 +61,23 @@ class Directory:
         both = [person for person in by_phone if person in by_email]
         if by_phone and by_email and not both:
             return Match(
-                Match.Level.AMBIGUOUS, "Le téléphone et l'e-mail désignent deux personnes différentes",
+                Match.Level.AMBIGUOUS,
+                f"Le téléphone est celui de {by_phone[0].name}, l'e-mail celui de {by_email[0].name}",
                 candidates=[*by_phone, *by_email],
             )
         candidates = both or by_phone or by_email
         if not candidates:
-            return Match(Match.Level.UNKNOWN, "Téléphone et e-mail inconnus du site")
+            return Match(Match.Level.UNKNOWN, "Ni ce téléphone ni cet e-mail ne sont connus du site")
         if len(candidates) > 1:
             namesakes = [person for person in candidates if same_name(person.name, name)]
             if len(namesakes) != 1:
+                names = ", ".join(person.name for person in candidates)
                 return Match(
-                    Match.Level.AMBIGUOUS, "Plusieurs personnes ont ces coordonnées", candidates=candidates
+                    Match.Level.AMBIGUOUS, f"Plusieurs personnes ont ces coordonnées : {names}", candidates=candidates
                 )
             candidates = namesakes
         if both:
-            return Match(Match.Level.CERTAIN, "Téléphone et e-mail reconnus", person=candidates[0])
+            return Match(Match.Level.CERTAIN, "Même téléphone et même e-mail", person=candidates[0])
         return Match(
-            Match.Level.PROBABLE, "Téléphone reconnu" if by_phone else "E-mail reconnu", person=candidates[0]
+            Match.Level.PROBABLE, "Même téléphone" if by_phone else "Même e-mail", person=candidates[0]
         )

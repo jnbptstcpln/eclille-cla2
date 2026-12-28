@@ -6,67 +6,34 @@
 {% block content %}
 <div class="pt">
     <header class="pt-head">
-        <div>
-            <h1>Paiements : {{ event }}</h1>
-            <p class="pt-muted">
-                {% if last_sync %}Dernier import le {{ last_sync|date:"j F Y à H:i" }}{% else %}Aucun fichier Lydia importé pour l'instant{% endif %}
-            </p>
-        </div>
-        <nav class="pt-head-links">
-            <a href="{% url 'cla_payment:history' ticketing.kind event.pk %}">Historique</a>
-            <a href="{{ ticketing.admin_url }}">Retour à l'événement</a>
-        </nav>
+        <h1>Qui a payé ? <span>{{ event }}</span></h1>
+        <p>
+            {% if last_sync %}
+                <b>{{ paid_count }} inscrit{{ paid_count|pluralize }} sur {{ guest_count }}</b> {{ paid_count|pluralize:"a,ont" }} payé.
+                <b>{{ report.total|euros }}</b> reçus sur Lydia, au {{ last_sync|date:"j F à H:i" }}.
+            {% else %}
+                Aucun fichier Lydia importé pour l'instant. Commencez par l'étape ci-dessous.
+            {% endif %}
+        </p>
     </header>
 
-    {% if to_mark and sources %}
-        <form class="pt-notice" method="post" action="{% url 'cla_payment:update_marks' ticketing.kind event.pk %}">
-            {% csrf_token %}
-            <span>{{ to_mark }} inscription{{ to_mark|pluralize }} payée{{ to_mark|pluralize }} sur Lydia, mais « A payé » n'est pas encore coché.</span>
-            <button type="submit" class="pt-button">Cocher « A payé »</button>
-        </form>
-    {% endif %}
-
-    <section aria-label="Rechercher une personne">
-        <form id="pt-filters" class="pt-filters" method="get">
-            <label class="pt-search">
-                <span class="pt-hidden">Rechercher</span>
-                <input type="search" name="q" value="{{ query }}" placeholder="Nom, prénom, téléphone ou e-mail" autocomplete="off">
-            </label>
-            <fieldset class="pt-statuses">
-                <legend class="pt-hidden">Statut</legend>
-                <label class="pt-status"><input type="radio" name="status" value="" {% if not status %}checked{% endif %}><span><b>{{ report.lines|length }}</b> Tout</span></label>
-                {% for item in statuses %}
-                    <label class="pt-status pt-{{ item.key }}">
-                        <input type="radio" name="status" value="{{ item.key }}" {% if status == item.key %}checked{% endif %}>
-                        <span><b>{{ item.count }}</b> <i class="pt-dot" aria-hidden="true"></i>{{ item.label }}</span>
-                    </label>
-                {% endfor %}
-            </fieldset>
-            <label class="pt-place">
-                <span class="pt-hidden">Type de place</span>
-                <select name="place">
-                    <option value="">Toutes les places</option>
-                    {% for type in report.place_types %}<option value="{{ type }}" {% if type == place %}selected{% endif %}>{{ type }}</option>{% endfor %}
-                </select>
-            </label>
-            <noscript><button type="submit" class="pt-button">Filtrer</button></noscript>
-        </form>
-        <div id="pt-results">{% include "cla_payment/_lines.html" %}</div>
-    </section>
-
-    <aside class="pt-aside">
+    <div class="pt-tools">
         {% if can_import %}
-            <section class="pt-card">
-                <h2>Importer un fichier Lydia</h2>
-                <form id="pt-upload" method="post" enctype="multipart/form-data" action="{% url 'cla_payment:upload' ticketing.kind event.pk %}">
+            <details name="pt-tools" {% if not sources %}open{% endif %}>
+                <summary class="pt-button">{% if sources %}Mettre à jour avec Lydia{% else %}Importer les paiements Lydia{% endif %}</summary>
+                <form id="pt-upload" class="pt-panel" method="post" enctype="multipart/form-data" action="{% url 'cla_payment:upload' ticketing.kind event.pk %}">
                     {% csrf_token %}
+                    <ol class="pt-steps">
+                        <li>Sur Lydia, ouvrez votre billetterie et téléchargez la liste complète des paiements (fichier CSV).</li>
+                        <li>Déposez ce fichier ici. Vous verrez le résultat avant de confirmer.</li>
+                    </ol>
                     {% if sources %}
                         <fieldset class="pt-sources">
-                            <legend>Ce fichier vient de :</legend>
+                            <legend>Ce fichier vient de quelle billetterie Lydia ?</legend>
                             {% for source in sources %}
-                                <label><input type="radio" name="source" value="{{ source.pk }}" {% if forloop.first %}checked{% endif %}> {{ source.name }}</label>
+                                <label><input type="radio" name="source" value="{{ source.pk }}" {% if forloop.first %}checked{% endif %}> {{ source.name }}, déjà importée</label>
                             {% endfor %}
-                            <label><input type="radio" name="source" value="new"> Une autre billetterie Lydia</label>
+                            <label><input type="radio" name="source" value="new"> Une autre, à ajouter</label>
                             <input type="text" name="source_name" maxlength="100" placeholder="Son nom, ex. : Non cotisants" aria-label="Nom de l'autre billetterie">
                         </fieldset>
                     {% endif %}
@@ -75,37 +42,67 @@
                         <strong>Choisir le fichier CSV</strong>
                         <span class="pt-drop-hint">ou le glisser ici</span>
                     </label>
-                    <p class="pt-muted">Importez toujours l'export complet. Rien n'est enregistré avant votre confirmation.</p>
                     <button type="submit" class="pt-button pt-upload-button">Vérifier le fichier</button>
                 </form>
-            </section>
-        {% else %}
-            <section class="pt-card">
-                <h2>Import fermé</h2>
-                <p>Les coordonnées venant de Lydia ont été effacées, comme prévu après l'événement.</p>
-            </section>
+            </details>
         {% endif %}
-
-        <section class="pt-card">
-            <h2>En résumé</h2>
-            <dl class="pt-figures">
-                <div><dt>Encaissé sur Lydia</dt><dd>{{ report.total|euros }}</dd></div>
-                <div><dt>Paiements</dt><dd>{{ report.payments|length }}</dd></div>
-                <div><dt>Réservations</dt><dd>{{ report.registrations|length }}</dd></div>
-            </dl>
-            {% if report.payments %}
-                <h3>Places achetées</h3>
-                <ul class="pt-types">
+        {% if report.payments %}
+            <details name="pt-tools">
+                <summary class="pt-button pt-secondary">Places vendues</summary>
+                <ul class="pt-panel pt-types">
                     {% for type in report.ticket_types %}
-                        <li>
-                            <span>{{ type.name }}</span><span><b>{{ type.count }}</b> · {{ type.total|euros }}</span>
-                            <i style="width: {{ type.percent }}%"></i>
-                        </li>
+                        <li><span>{{ type.name }}</span><span><b>{{ type.count }}</b> · {{ type.total|euros }}</span><i style="width: {{ type.percent }}%"></i></li>
                     {% endfor %}
                 </ul>
+            </details>
+        {% endif %}
+        <details name="pt-tools">
+            <summary class="pt-button pt-secondary">Comment ça marche ?</summary>
+            <div class="pt-panel">
+                <p>Le site sait qui est inscrit. Lydia sait qui a payé. Cette page compare les deux grâce au téléphone et à l'e-mail.</p>
+                <dl class="pt-help">
+                    <div class="pt-paid"><dt>Payé</dt><dd>L'argent est arrivé. La case « A payé » du site est cochée toute seule.</dd></div>
+                    <div class="pt-check"><dt>À vérifier</dt><dd>Il y a un doute : mauvais montant, ou paiement fait par quelqu'un d'autre. Ouvrez la ligne pour décider.</dd></div>
+                    <div class="pt-missing"><dt>Pas payé</dt><dd>Inscrit sur le site, mais rien reçu sur Lydia.</dd></div>
+                    <div class="pt-unlinked"><dt>Paiement sans inscrit</dt><dd>De l'argent est arrivé, mais on ne sait pas pour qui : personne non inscrite, place payée pour un ami, ou autres coordonnées.</dd></div>
+                </dl>
+            </div>
+        </details>
+        <a class="pt-tools-link" href="{% url 'cla_payment:history' ticketing.kind event.pk %}">Historique</a>
+        {% if not can_import %}<span class="pt-muted">Import fermé : les coordonnées venant de Lydia ont été effacées, comme prévu après l'événement.</span>{% endif %}
+    </div>
+
+    {% if to_mark and sources %}
+        <form class="pt-notice" method="post" action="{% url 'cla_payment:update_marks' ticketing.kind event.pk %}">
+            {% csrf_token %}
+            <span>{{ to_mark }} personne{{ to_mark|pluralize }} {{ to_mark|pluralize:"a,ont" }} payé sur Lydia sans être cochée{{ to_mark|pluralize }} « A payé » sur le site.</span>
+            <button type="submit" class="pt-button pt-secondary">Cocher « A payé »</button>
+        </form>
+    {% endif %}
+
+    <form id="pt-filters" class="pt-filters" method="get">
+        <div class="pt-search">
+            <input type="search" name="q" value="{{ query }}" placeholder="Chercher un nom, un téléphone, un e-mail" aria-label="Chercher un nom, un téléphone ou un e-mail" autocomplete="off">
+            {% if report.place_types|length > 1 %}
+                <select name="place" aria-label="Type de place">
+                    <option value="">Toutes les places</option>
+                    {% for type in report.place_types %}<option value="{{ type }}" {% if type == place %}selected{% endif %}>{{ type }}</option>{% endfor %}
+                </select>
             {% endif %}
-        </section>
-    </aside>
+        </div>
+        <fieldset class="pt-tabs">
+            <legend class="pt-hidden">Afficher</legend>
+            <label><input type="radio" name="status" value="" {% if not status %}checked{% endif %}><span>Tous les inscrits <b>{{ report.registrations|length }}</b></span></label>
+            {% for item in statuses %}
+                <label class="pt-{{ item.key }}"><input type="radio" name="status" value="{{ item.key }}" {% if status == item.key %}checked{% endif %}><span><i class="pt-dot" aria-hidden="true"></i>{{ item.label }} <b>{{ item.count }}</b></span></label>
+            {% endfor %}
+            {% if unlinked_count or status == "unlinked" %}
+                <label class="pt-unlinked pt-apart"><input type="radio" name="status" value="unlinked" {% if status == "unlinked" %}checked{% endif %}><span>Paiements sans inscrit <b>{{ unlinked_count }}</b></span></label>
+            {% endif %}
+        </fieldset>
+        <noscript><button type="submit" class="pt-button">Chercher</button></noscript>
+    </form>
+    <div id="pt-results" aria-live="polite">{% include "cla_payment/_lines.html" %}</div>
 </div>
 <script src="{% static 'cla_payment/tracking.js' %}?v={{ project_version }}" defer></script>
 {% endblock %}

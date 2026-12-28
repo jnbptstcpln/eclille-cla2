@@ -300,7 +300,7 @@ class EventTrackingTest(TestCase):
     def test_payment_without_registration(self):
         self.sync(self.row())
         line = Report(self.ticketing).lines[0]
-        self.assertEqual((line.status, line.reason), (Status.UNLINKED, "Personne reconnue, mais sans réservation"))
+        self.assertEqual((line.status, line.reason), (Status.UNLINKED, "Lea Exemple a un compte sur le site, mais pas d'inscription ici"))
 
     def test_deleted_registration_frees_the_payment(self):
         registration = self.register(self.lea)
@@ -423,6 +423,25 @@ class PartyPagesTest(TestCase):
         self.assertTrue(tom.paid)
         self.assertContains(self.client.get(self.url("history")), "associé à l&#x27;inscription de ESSAI Tom")
 
+    def test_registrations_and_payments_are_not_mixed(self):
+        self.upload("lydia-1.csv")
+        self.confirm()
+        response = self.client.get(self.url("dashboard"))
+        self.assertTrue(all(line.registration for line in response.context["page"]))
+        self.assertEqual(len(response.context["page"]), 12)
+        response = self.client.get(self.url("dashboard"), {"status": "unlinked"})
+        self.assertEqual(
+            [(line.payment.first_name, line.group) for line in response.context["page"]],
+            [("Rémi", "Une proposition à confirmer"), ("Tom", "Une proposition à confirmer"),
+             ("Manon", "Une proposition à confirmer"), ("Sarah", "Inscription à trouver")],
+        )
+        # Une recherche trouve aussi les paiements sans inscrit
+        self.assertContains(self.client.get(self.url("dashboard"), {"q": "sarah"}), "INCONNUE Sarah")
+
+    def test_file_of_another_event_is_reported(self):
+        DancingPartyRegistration.objects.all().delete()
+        self.assertContains(self.upload("lydia-1.csv"), "Est-ce bien la billetterie Lydia de cet événement")
+
     def test_every_page_opens(self):
         self.assertContains(self.client.get(self.url("dashboard")), "Aucun fichier Lydia importé")
         self.upload("lydia-1.csv")
@@ -434,7 +453,7 @@ class PartyPagesTest(TestCase):
         for registration in self.party.registrations.all():
             self.assertEqual(self.client.get(self.url("registration", registration.pk)).status_code, 200)
         for payment in Payment.objects.all():
-            self.assertContains(self.client.get(self.url("payment", payment.pk), {"q": "tom"}), "Paiement Lydia")
+            self.assertContains(self.client.get(self.url("payment", payment.pk), {"q": "tom"}), "Sur Lydia")
         self.assertContains(
             self.client.get(reverse("admin:cla_ticketing_dancingparty_change", args=[self.party.pk])), self.url("dashboard")
         )

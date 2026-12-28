@@ -15,11 +15,11 @@ from django.views.generic import TemplateView, View
 from cla_payment import csv_reader, services
 from cla_payment.models import Payment, PaymentImport, PaymentLog, PaymentSource
 from cla_payment.normalization import normalize_text
-from cla_payment.report import Report, Status
+from cla_payment.report import PAYMENT_GROUPS, Report, Status
 from cla_payment.ticketing import Ticketing
 
 MAX_FILE_SIZE = 2 * 1024 * 1024
-PAGE_SIZE = 50
+PAGE_SIZE = 100
 
 
 class TrackingView(View):
@@ -94,10 +94,17 @@ class DashboardView(TrackingPage):
         report = self.get_report()
         query = self.request.GET.get("q", "").strip()
         status = self.request.GET.get("status", "")
+        status = status if status in Status.LABELS else ""
         place = self.request.GET.get("place", "")
-        lines = report.filter(query, status, place)
+        # Deux listes à ne pas mélanger : les inscrits du site, et les paiements Lydia dont on ne trouve pas l'inscrit
+        unlinked = sorted(report.filter(query, Status.UNLINKED), key=lambda line: PAYMENT_GROUPS.index(line.group))
+        if status == Status.UNLINKED:
+            lines, also_found = unlinked, []
+        else:
+            lines = [line for line in report.filter(query, status, place) if line.registration]
+            also_found = unlinked[:10] if query else []  # une recherche regarde toujours des deux côtés
         page = Paginator(lines, PAGE_SIZE).get_page(self.request.GET.get("page"))
-        decorate(self.ticketing, page.object_list)
+        decorate(self.ticketing, [*page.object_list, *also_found])
         sources = [
             source for source in PaymentSource.objects.filter(**self.ticketing.link) if source.synced_on
         ]
@@ -113,11 +120,15 @@ class DashboardView(TrackingPage):
             "query": query,
             "status": status,
             "place": place,
+            "also_found": also_found,
             "statuses": [
-                {"key": key, "label": Status.LABELS[key], "icon": Status.ICONS[key], "count": counts[key]}
-                for key in (Status.PAID, Status.CHECK, Status.MISSING, Status.UNLINKED, Status.STAFF)
+                {"key": key, "label": Status.LABELS[key], "count": counts[key]}
+                for key in (Status.PAID, Status.CHECK, Status.MISSING, Status.STAFF)
                 if key != Status.STAFF or counts[key]
             ],
+            "unlinked_count": counts[Status.UNLINKED],
+            "paid_count": counts[Status.PAID],
+            "guest_count": len(report.registrations) - counts[Status.STAFF],
             "sources": sources,
             "last_sync": max((source.synced_on for source in sources), default=None),
             "can_import": not any(source.erased_on for source in sources),
@@ -235,8 +246,9 @@ class PreviewView(TrackingPage):
             ],
             "undated": sum(row.paid_on is None for row in rows),
             "to_mark": len(report.registrations_to_mark),
+            "mostly_unlinked": report.mostly_unlinked,
             "statuses": [
-                {"key": key, "label": Status.LABELS[key], "icon": Status.ICONS[key], "count": counts[key]}
+                {"key": key, "label": Status.LABELS[key], "count": counts[key]}
                 for key in (Status.PAID, Status.CHECK, Status.MISSING, Status.UNLINKED)
             ],
         }

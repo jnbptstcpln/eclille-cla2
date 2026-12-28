@@ -2,82 +2,86 @@
 {% load payment %}
 
 {% block content %}
-<div class="pt pt-narrow">
+<div class="pt">
+    <p class="pt-back"><a href="{{ dashboard_url }}{% if not line.registration %}?status=unlinked{% endif %}">Retour à la liste</a></p>
     <header class="pt-verdict pt-{{ line.status }}">
-        <span class="pt-icon" aria-hidden="true">{{ line.icon }}</span>
         <div>
             <h1>{{ line.name }}</h1>
-            <p><strong>{{ line.label }}</strong> · {{ line.reason }}{% if line.marked_by %}, validé par {{ line.marked_by }}{% endif %}</p>
+            <p>{{ line.reason }}{% if line.marked_by %}, validé par {{ line.marked_by }}{% endif %}</p>
         </div>
+        <span class="pt-pill"><i aria-hidden="true">{{ line.icon }}</i> {{ line.label }}</span>
     </header>
 
-    {% if line.registration %}
+    <div class="pt-columns-2">
         <section class="pt-card">
-            <h2>Réservation</h2>
-            <dl class="pt-details">
-                <div><dt>Place</dt><dd>{{ line.place }}</dd></div>
-                <div><dt>Tarif attendu</dt><dd>{% if line.expected is not None %}{{ line.expected|euros }}{% else %}Inconnu{% endif %}</dd></div>
-                <div><dt>Téléphone</dt><dd>{{ line.registration.phone|default:"Non renseigné" }}</dd></div>
-                <div><dt>E-mail</dt><dd>{{ line.registration.email|default:"Non renseigné" }}</dd></div>
-                <div><dt>Inscrit le</dt><dd>{{ line.registration.created_on|date:"j F Y à H:i" }}</dd></div>
-                <div><dt>« A payé »</dt><dd>{{ line.registration.paid|yesno:"Coché,Non coché" }}</dd></div>
-            </dl>
-            <p><a href="{{ registration_admin_url }}">Modifier l'inscription</a></p>
-        </section>
-    {% endif %}
-
-    {% for payment in line.payments %}
-        <section class="pt-card">
-            <h2>Paiement Lydia</h2>
-            {% include "cla_payment/_payment.html" %}
-            {% if not erased %}
-                <form method="post" class="pt-actions" action="{% url 'cla_payment:payment' ticketing.kind event.pk payment.pk %}">
-                    {% csrf_token %}
-                    {% if line.registration %}
-                        <input type="hidden" name="registration" value="{{ line.registration.pk }}">
-                        {% if line.amount_mismatch and line.status == "check" %}<button type="submit" name="action" value="accept_amount" class="pt-button">Accepter ce montant</button>{% endif %}
-                        <button type="submit" name="action" value="dismiss" class="pt-button pt-secondary">Ce n'est pas son paiement</button>
-                    {% elif payment.decision == "auto" %}
-                        <button type="submit" name="action" value="dismiss" class="pt-button pt-secondary">Laisser non associé</button>
-                    {% endif %}
-                    {% if payment.decision != "auto" %}<button type="submit" name="action" value="reset" class="pt-button pt-secondary">Annuler la décision</button>{% endif %}
+            {% if line.registration %}
+                <h2>Sur le site</h2>
+                <dl class="pt-details">
+                    <div><dt>Prix de la place</dt><dd><b>{% if line.expected is not None %}{{ line.expected|euros }}{% else %}Inconnu{% endif %}</b></dd></div>
+                    <div><dt>Place</dt><dd>{{ line.place }}</dd></div>
+                    <div><dt>Téléphone</dt><dd>{{ line.registration.phone|default:"Non renseigné" }}</dd></div>
+                    <div><dt>E-mail</dt><dd>{{ line.registration.email|default:"Non renseigné" }}</dd></div>
+                    <div><dt>Inscription le</dt><dd>{{ line.registration.created_on|date:"j F Y à H:i" }}</dd></div>
+                    <div><dt>Case « A payé »</dt><dd>{{ line.registration.paid|yesno:"Cochée,Pas cochée" }}</dd></div>
+                </dl>
+                <p class="pt-more"><a href="{{ registration_admin_url }}">Modifier l'inscription</a></p>
+            {% elif erased %}
+                <h2>Sur le site</h2>
+                <p>Les coordonnées de ce paiement ont été effacées : on ne peut plus chercher l'inscrit.</p>
+            {% else %}
+                <h2>Pour qui est cette place ?</h2>
+                {% if suggestions %}{% include "cla_payment/_choices.html" with options=suggestions payment=line.payment %}{% endif %}
+                <form method="get" class="pt-find">
+                    <label for="pt-find">{% if suggestions %}Quelqu'un d'autre ?{% else %}Cherchez la personne parmi les inscrits{% endif %}</label>
+                    <div>
+                        <input type="search" id="pt-find" name="q" value="{{ query }}" placeholder="Nom ou prénom">
+                        <button type="submit" class="pt-button pt-secondary">Chercher</button>
+                    </div>
                 </form>
+                {% if found %}
+                    {% include "cla_payment/_choices.html" with options=found payment=line.payment %}
+                {% elif query %}
+                    <p>Aucun inscrit ne correspond à « {{ query }} ». La personne n'est peut-être pas encore inscrite sur le site.</p>
+                {% endif %}
             {% endif %}
         </section>
-    {% endfor %}
 
-    {% if not line.registration and not erased %}
         <section class="pt-card">
-            <h2>Pour qui est cette place ?</h2>
-            {% if suggestions %}{% include "cla_payment/_choices.html" with options=suggestions payment=line.payment %}{% endif %}
-            <form method="get" class="pt-find">
-                <label for="pt-find">Chercher une autre inscription</label>
-                <div>
-                    <input type="search" id="pt-find" name="q" value="{{ query }}" placeholder="Nom ou prénom">
-                    <button type="submit" class="pt-button pt-secondary">Chercher</button>
-                </div>
-            </form>
-            {% if found %}
-                {% include "cla_payment/_choices.html" with options=found payment=line.payment %}
-            {% elif query %}
-                <p>Aucune inscription ne correspond à « {{ query }} ».</p>
-            {% endif %}
-        </section>
-    {% endif %}
-
-    {% if line.suggested_payments %}
-        <section class="pt-card">
-            <h2>Paiements possibles pour cette place</h2>
-            {% for payment in line.suggested_payments %}
+            <h2>Sur Lydia</h2>
+            {% for payment in line.payments %}
                 {% include "cla_payment/_payment.html" %}
-                <form method="post" class="pt-actions" action="{% url 'cla_payment:payment' ticketing.kind event.pk payment.pk %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="registration" value="{{ line.registration.pk }}">
-                    <button type="submit" name="action" value="assign" class="pt-button">Associer à {{ line.registration }}</button>
-                </form>
+                {% if line.how %}<p class="pt-more pt-muted">Retrouvé grâce à : {{ line.how|lower }}</p>{% endif %}
+                {% if not erased %}
+                    <form method="post" class="pt-actions" action="{% url 'cla_payment:payment' ticketing.kind event.pk payment.pk %}">
+                        {% csrf_token %}
+                        {% if line.registration %}
+                            <input type="hidden" name="registration" value="{{ line.registration.pk }}">
+                            {% if line.amount_mismatch and line.status == "check" %}<button type="submit" name="action" value="accept_amount" class="pt-button">Accepter ce montant</button>{% endif %}
+                            <button type="submit" name="action" value="dismiss" class="pt-button pt-secondary">Ce n'est pas son paiement</button>
+                        {% elif payment.decision == "auto" %}
+                            <button type="submit" name="action" value="dismiss" class="pt-button pt-secondary">Mettre de côté</button>
+                        {% endif %}
+                        {% if payment.decision != "auto" %}<button type="submit" name="action" value="reset" class="pt-button pt-secondary">Annuler la décision</button>{% endif %}
+                    </form>
+                {% endif %}
+            {% empty %}
+                {% if line.suggested_payments %}
+                    <h3>Paiements possibles pour cette place</h3>
+                    {% for payment in line.suggested_payments %}
+                        {% include "cla_payment/_payment.html" %}
+                        <form method="post" class="pt-actions" action="{% url 'cla_payment:payment' ticketing.kind event.pk payment.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="registration" value="{{ line.registration.pk }}">
+                            <button type="submit" name="action" value="assign" class="pt-button">Oui, c'est sa place</button>
+                        </form>
+                    {% endfor %}
+                {% else %}
+                    <p>Aucun paiement avec son téléphone ou son e-mail.</p>
+                    {% if line.status == "missing" %}<p>Si la personne dit avoir payé, <a href="{{ dashboard_url }}?status=unlinked">regardez les paiements sans inscrit</a> : elle a pu payer avec d'autres coordonnées.</p>{% endif %}
+                {% endif %}
             {% endfor %}
         </section>
-    {% endif %}
+    </div>
 
     {% if related %}
         <section class="pt-card">
@@ -89,7 +93,5 @@
             </ul>
         </section>
     {% endif %}
-
-    <p><a href="{{ dashboard_url }}">Retour à la liste</a></p>
 </div>
 {% endblock %}

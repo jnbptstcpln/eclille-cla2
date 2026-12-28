@@ -24,13 +24,16 @@ class Status:
     LABELS = {
         PAID: "Payé",
         CHECK: "À vérifier",
-        MISSING: "Non payé",
-        UNLINKED: "Paiement non associé",
+        MISSING: "Pas payé",
+        UNLINKED: "Paiement sans inscrit",
         STAFF: "Staff",
     }
     ICONS = {PAID: "✓", CHECK: "!", MISSING: "✕", UNLINKED: "?", STAFF: "S"}
     # Ordre d'affichage : ce qui demande une action d'abord
-    ORDER = (CHECK, UNLINKED, MISSING, PAID, STAFF)
+    ORDER = (UNLINKED, CHECK, MISSING, PAID, STAFF)
+
+
+PAYMENT_GROUPS = ("Une proposition à confirmer", "Inscription à trouver", "Mis de côté")
 
 
 @dataclass(eq=False)
@@ -39,6 +42,7 @@ class Line:
 
     status: str
     reason: str
+    how: str = ""  # comment le paiement a été relié à l'inscription (page de détail)
     registration: object = None
     payments: list = field(default_factory=list)
     match: Match | None = None
@@ -84,8 +88,11 @@ class Line:
         return ""
 
     @property
-    def place_types(self):
-        return {label for label in [self.place, *(p.ticket_type for p in self.payments)] if label}
+    def group(self):
+        """Paiement sans inscrit : ce qu'il reste à faire, dans l'ordre de PAYMENT_GROUPS."""
+        if self.payment.decision == Payment.Decision.DISMISSED:
+            return "Mis de côté"
+        return "Une proposition à confirmer" if self.suggestions else "Inscription à trouver"
 
     def matches_search(self, query):
         words = normalize_text(query).split()
@@ -262,49 +269,50 @@ class Report:
         match = self.match(payment)
         line = Line(Status.UNLINKED, match.reason, payments=[payment], match=match)
         if payment.decision == Payment.Decision.DISMISSED:
-            line.reason = "Laissé non associé par un organisateur"
+            line.reason = "Mis de côté par un organisateur"
             return line
         line.suggestions = self._suggest(payment, settled)
         if payment.source.erased_on:
             line.reason = "Coordonnées effacées"
-        elif match.level == Match.Level.AMBIGUOUS:
-            line.status = Status.CHECK
         elif match.person and match.person.registrations:
-            line.reason = f"Payé avec les coordonnées de {match.person.name}, en plus de sa place"
-            if any(r.pk not in settled for r in match.person.registrations):
-                line.reason = f"Payé avec les coordonnées de {match.person.name}, mais à un autre nom"
+            if line.suggestions:
+                line.reason = f"Payé par {match.person.name}"
+            elif all(r.pk in settled for r in match.person.registrations):
+                line.reason = f"{match.person.name} a déjà payé sa place, ce paiement est en plus"
+            else:
+                line.reason = f"Payé par {match.person.name}, sans doute pour quelqu'un d'autre"
         elif match.person:
-            line.reason = "Personne reconnue, mais sans réservation"
+            line.reason = f"{match.person.name} a un compte sur le site, mais pas d'inscription ici"
         return line
 
     def _registration_line(self, registration, payments, suggested, removed):
         line = Line(
-            Status.MISSING, "Aucun paiement retrouvé", registration=registration, payments=payments,
+            Status.MISSING, "Rien reçu sur Lydia", registration=registration, payments=payments,
             place=self.ticketing.place_label(registration), expected=self.ticketing.expected_amount(registration),
         )
         if payments:
             line.match = self.match(payments[0])
             line.status = Status.PAID
-            line.reason = line.match.reason
+            line.reason, line.how = f"{euros(line.paid_amount)} sur Lydia", line.match.reason
             if payments[0].assigned_registration_id:
                 by_hand = payments[0].decided_on is not None  # sinon figé lors de l'effacement des coordonnées
-                line.reason = "Associé par un organisateur" if by_hand else "Associé automatiquement"
+                line.how = "Associé par un organisateur" if by_hand else "Associé automatiquement"
             line.amount_mismatch = line.expected is not None and line.paid_amount != line.expected
             if line.amount_mismatch:
                 if any(payment.amount_accepted for payment in payments):
-                    line.reason = "Montant différent accepté par un organisateur"
+                    line.reason += ", montant accepté par un organisateur"
                 else:
                     line.status = Status.CHECK
                     line.reason = f"{euros(line.paid_amount)} payés au lieu de {euros(line.expected)}"
         elif registration.paid and registration.pk not in self.marks:
             line.status, line.reason, line.outside_lydia = Status.PAID, "Payé hors Lydia", True
         elif suggested:
-            line.status, line.reason = Status.CHECK, "Un paiement est peut-être pour cette place"
+            line.status, line.reason = Status.CHECK, "Un paiement Lydia est peut-être pour cette place"
             line.suggested_payments = suggested
         elif removed:
-            line.status, line.reason = Status.CHECK, "Paiement disparu du dernier fichier (remboursé ?)"
+            line.status, line.reason = Status.CHECK, "Paiement disparu du dernier fichier Lydia (remboursé ?)"
         elif self.ticketing.is_staff(registration):
-            line.status, line.reason = Status.STAFF, "Pas de tarif connu"
+            line.status, line.reason = Status.STAFF, "Pas de place à payer"
         elif line.expected == 0:
             line.status, line.reason = Status.PAID, "Place gratuite"
         return line
@@ -346,13 +354,19 @@ class Report:
 
     @property
     def place_types(self):
-        return sorted({place for line in self.lines for place in line.place_types})
+        """Types de places des inscrits, tels qu'ils sont nommés sur le site."""
+        return sorted({line.place for line in self.lines if line.registration})
+
+    @property
+    def mostly_unlinked(self):
+        """La plupart des paiements ne correspondent à aucun inscrit : sans doute le fichier d'un autre événement."""
+        return self.counts[Status.UNLINKED] > max(4, len(self.payments) // 2)
 
     def filter(self, query="", status="", place=""):
         return [
             line for line in self.lines
             if (not status or line.status == status)
-            and (not place or place in line.place_types)
+            and (not place or place == line.place)
             and line.matches_search(query)
         ]
 
@@ -364,5 +378,5 @@ class Report:
 
 
 def euros(amount):
-    text = f"{amount:.2f}".replace(".", ",")
+    text = f"{amount:,.2f}".replace(",", "\u00a0").replace(".", ",")
     return f"{text.removesuffix(',00')} €"

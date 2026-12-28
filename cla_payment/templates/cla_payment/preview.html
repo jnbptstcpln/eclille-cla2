@@ -16,6 +16,7 @@
         {% if duplicate %}
             <p class="pt-alert pt-check">La plupart de ces paiements existent déjà dans « {{ duplicate }} ». Si c'est la même billetterie, annulez et choisissez « {{ duplicate }} » : sinon, ils compteront deux fois.</p>
         {% endif %}
+        {% if mostly_unlinked %}{% include "cla_payment/_wrong_file.html" %}{% endif %}
         {% if many_removed %}
             <p class="pt-alert pt-check">{{ stats.removed }} paiements déjà importés ne sont pas dans ce fichier. Vérifiez que c'est bien l'export complet de « {{ draft.source }} ».</p>
         {% endif %}
@@ -29,8 +30,8 @@
                 <div><dt>Paiements</dt><dd>{{ stats.rows }}</dd></div>
                 <div><dt>Total</dt><dd>{{ stats.total|euros }}</dd></div>
                 <div><dt>Nouveaux</dt><dd>{{ stats.new }}</dd></div>
-                <div><dt>Déjà connus</dt><dd>{{ stats.known|add:stats.restored }}</dd></div>
-                <div><dt>Disparus</dt><dd>{{ stats.removed }}</dd></div>
+                <div><dt>Déjà importés</dt><dd>{{ stats.known|add:stats.restored }}</dd></div>
+                <div><dt>Disparus du fichier</dt><dd>{{ stats.removed }}</dd></div>
             </dl>
             <ul class="pt-types">
                 {% for type in types %}<li><span>{{ type.name }}, {{ type.amount|euros }}</span><b>{{ type.count }}</b></li>{% endfor %}
@@ -38,13 +39,13 @@
         </section>
 
         <section class="pt-card">
-            <h2>Résultat après l'import</h2>
+            <h2>Ce que ça donnera</h2>
             <ul class="pt-outcome">
                 {% for item in statuses %}
                     <li class="pt-{{ item.key }}"><b>{{ item.count }}</b><span><i class="pt-dot" aria-hidden="true"></i>{{ item.label }}</span></li>
                 {% endfor %}
             </ul>
-            <p>« A payé » sera coché pour {{ to_mark }} inscription{{ to_mark|pluralize }}.</p>
+            <p>La case « A payé » du site sera cochée pour {{ to_mark }} personne{{ to_mark|pluralize }}.</p>
         </section>
     {% endif %}
 

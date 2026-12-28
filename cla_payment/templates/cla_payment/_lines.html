@@ -1,44 +1,33 @@
-{% load payment %}
-<p class="pt-count" role="status">{{ page.paginator.count }} résultat{{ page.paginator.count|pluralize }}</p>
-<ul class="pt-list">
-    {% for line in page %}
-        <li class="pt-line pt-{{ line.status }}">
-            <a class="pt-line-main" href="{{ line.url }}">
-                <span class="pt-icon" aria-hidden="true">{{ line.icon }}</span>
-                <span class="pt-line-text">
-                    <strong>{{ line.name }}</strong>
-                    <span>{{ line.place_label }}</span>
-                    <small>
-                        {{ line.reason }}{% if line.marked_by %}, validé par {{ line.marked_by }}{% endif %}
-                        {% if line.other_payer_name %}<br>Nom sur Lydia : {{ line.other_payer_name }}{% endif %}
-                    </small>
-                </span>
-                <span class="pt-line-side">
-                    <span class="pt-badge">{{ line.label }}</span>
-                    {% if line.payments %}
-                        <span class="pt-amount">{{ line.paid_amount|euros }}</span>
-                    {% elif line.expected is not None %}
-                        <span class="pt-amount pt-muted">{{ line.expected|euros }}</span>
-                    {% endif %}
-                </span>
-            </a>
-            {% if line.suggestions and not line.registration %}
-                {% with registration=line.suggestions.0 %}
-                    <form class="pt-suggestion" method="post" action="{{ line.url }}">
-                        {% csrf_token %}
-                        <input type="hidden" name="action" value="assign">
-                        <input type="hidden" name="registration" value="{{ registration.pk }}">
-                        <input type="hidden" name="next" value="{{ dashboard_url }}?{{ params }}">
-                        <span>Sans doute la place de <strong>{{ registration }}</strong></span>
-                        <button type="submit" class="pt-button">Associer</button>
-                    </form>
-                {% endwith %}
-            {% endif %}
-        </li>
+{% if status == "unlinked" %}
+    <p class="pt-intro">De l'argent est arrivé sur Lydia, mais on ne sait pas pour quel inscrit. Ouvrez un paiement pour choisir la personne.</p>
+    {% if report.mostly_unlinked %}{% include "cla_payment/_wrong_file.html" %}{% endif %}
+    {% regroup page by group as groups %}
+    {% for group in groups %}
+        <h2 class="pt-group">{{ group.grouper }}</h2>
+        <ul class="pt-list">{% for line in group.list %}{% include "cla_payment/_payment_line.html" %}{% endfor %}</ul>
     {% empty %}
-        <li class="pt-empty">Aucun résultat. Vérifiez l'orthographe ou retirez un filtre.</li>
+        <p class="pt-empty">{% if query %}Aucun paiement ne correspond à « {{ query }} ».{% else %}Chaque paiement a trouvé son inscrit.{% endif %}</p>
     {% endfor %}
-</ul>
+{% else %}
+    <ul class="pt-list">
+        {% for line in page %}
+            <li class="pt-line pt-{{ line.status }}">
+                <a class="pt-row" href="{{ line.url }}">
+                    <strong>{{ line.name }}</strong>
+                    <span class="pt-place-name">{{ line.place }}</span>
+                    <span class="pt-reason">{{ line.reason }}{% if line.marked_by %}, validé par {{ line.marked_by }}{% endif %}{% if line.other_payer_name %} (au nom de {{ line.other_payer_name }}){% endif %}</span>
+                    <span class="pt-pill"><i aria-hidden="true">{{ line.icon }}</i> {{ line.label }}</span>
+                </a>
+            </li>
+        {% empty %}
+            <li class="pt-empty">{% if query %}Aucun inscrit ne correspond à « {{ query }} ».{% else %}Aucun inscrit ici.{% endif %}</li>
+        {% endfor %}
+    </ul>
+    {% if also_found %}
+        <h2 class="pt-group">Aussi trouvé dans les paiements sans inscrit</h2>
+        <ul class="pt-list">{% for line in also_found %}{% include "cla_payment/_payment_line.html" %}{% endfor %}</ul>
+    {% endif %}
+{% endif %}
 {% if page.paginator.num_pages > 1 %}
     <nav class="pt-pages" aria-label="Pages">
         {% if page.has_previous %}<a class="pt-button pt-secondary" href="?{{ params }}&amp;page={{ page.previous_page_number }}">Précédent</a>{% endif %}

@@ -4,6 +4,10 @@
     const results = document.getElementById("pt-results");
     let timer, request;
 
+    // Sur téléphone, les onglets défilent : celui qui est choisi doit être visible
+    const tabs = filters.querySelector(".pt-tabs");
+    tabs.scrollLeft = tabs.querySelector("input:checked").parentElement.offsetLeft - 15;
+
     function search() {
         if (request) request.abort();
         request = new AbortController();
@@ -19,6 +23,9 @@
             .then(html => {
                 results.innerHTML = html;
                 results.removeAttribute("aria-busy");
+                // Recherche lancée depuis le bas de la liste : on remonte aux premiers résultats
+                const hidden = filters.getBoundingClientRect().bottom - results.getBoundingClientRect().top;
+                if (hidden > 0) window.scrollBy(0, -hidden);
             })
             .catch(error => {
                 if (error.name === "AbortError") return;

@@ -187,11 +187,11 @@ def decide(ticketing, payment, user, action, registration=None):
     elif action == "dismiss":
         payment.decision, registration = Payment.Decision.DISMISSED, None
         payment.amount_accepted = False
-        message = f"{label} laissé non associé"
+        message = f"{label} mis de côté"
     elif action == "reset":
         payment.decision, registration = Payment.Decision.AUTO, None
         payment.amount_accepted = False
-        message = f"{label} : décision annulée, retour au rapprochement automatique"
+        message = f"{label} : décision annulée, retour à la recherche automatique"
     elif action == "accept_amount":
         # Le paiement est fixé sur cette inscription : le montant est accepté pour elle, pas pour une autre
         payment.decision = Payment.Decision.ASSIGNED

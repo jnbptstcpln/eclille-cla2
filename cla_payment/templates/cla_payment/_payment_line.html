@@ -1,0 +1,23 @@
+{% load payment %}
+{# Un paiement Lydia dont on ne trouve pas l'inscrit. Paramètre : line #}
+<li class="pt-line pt-orphan">
+    <a class="pt-row" href="{{ line.url }}">
+        <strong>{{ line.name }}</strong>
+        <span class="pt-place-name">{{ line.place_label }}</span>
+        <span class="pt-reason">{{ line.reason }}</span>
+        <span class="pt-pill">{{ line.paid_amount|euros }}</span>
+    </a>
+    {% if line.suggestions %}
+        {% with registration=line.suggestions.0 %}
+            <form class="pt-suggestion" method="post" action="{{ line.url }}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="assign">
+                <input type="hidden" name="registration" value="{{ registration.pk }}">
+                <input type="hidden" name="next" value="{{ dashboard_url }}?{{ params }}">
+                <span>Sans doute la place de <strong>{{ registration }}</strong></span>
+                <button type="submit" class="pt-button">Associer</button>
+                <a href="{{ line.url }}">Quelqu'un d'autre</a>
+            </form>
+        {% endwith %}
+    {% endif %}
+</li>
