@@ -386,9 +386,21 @@ class ValidateRegistrationView(UserPassesTestMixin, LoginRequiredMixin, FormView
         return super(ValidateRegistrationView, self).post(request, *args, **kwargs)
 
     def form_valid(self, form):
+        paid_changed = self.registration.paid != form.cleaned_data["paid"]
         self.registration.paid = form.cleaned_data["paid"]
         self.registration.validated = form.cleaned_data["validated"]
         self.registration.save()
+
+        if paid_changed:
+            # Même message que le bouton « Payée » de la liste : le suivi des paiements y lit qui a validé
+            LogEntry.objects.log_action(
+                user_id=self.request.user.id,
+                content_type_id=ContentType.objects.get_for_model(self.registration).pk,
+                object_id=self.registration.pk,
+                object_repr=str(self.registration),
+                action_flag=CHANGE,
+                change_message=f"Registration set to PAID={self.registration.paid}",
+            )
 
         if self.registration.validated:
             # Clear files
