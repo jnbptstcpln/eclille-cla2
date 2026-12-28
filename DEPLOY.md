@@ -33,6 +33,7 @@ Dans Coolify : *HTTP request*, `GET`, `HTTP`, `localhost`, port `8000`, chemin *
 | `MAIL_DAILY_LIMIT`, `MAIL_URGENT_RESERVE` | non | Quota de mails par jour (300 par défaut) et part réservée aux mails urgents (50 par défaut). Voir [Quota](#quota-et-mails-en-attente). |
 | `MAIL_RETENTION_DAYS` | non | Durée de conservation du journal des mails, 90 jours par défaut. |
 | `ERROR_RETENTION_DAYS` | non | Durée de conservation des erreurs réglées dans le journal des erreurs, 90 jours par défaut. |
+| `PAYMENT_RETENTION_DAYS` | non | Délai après l'événement avant d'effacer les noms, téléphones et e-mails venant de Lydia, 180 jours par défaut. |
 | `DJANGO_SETTINGS_MODULE` | non | `cla_web.settings.coolify` par défaut, `cla_web.settings.staging` en préproduction. |
 | `SECURE_COOKIES` | non | `True` par défaut (cookies réservés au HTTPS). |
 | `SSL_REDIRECT` | non | `True` par défaut : Django redirige HTTP vers HTTPS, sauf le healthcheck `/sante/`. `False` pour couper la redirection en cas de souci. |
@@ -92,7 +93,17 @@ Une seule tâche planifiée Coolify, à créer une fois sur l'application (*Sche
 - **Commande** : `python manage.py scheduled_tasks`
 - **Fréquence** : `0 * * * *` (toutes les heures)
 
-Elle envoie les mails en attente et nettoie les journaux des mails et des erreurs.
+Elle envoie les mails en attente, nettoie les journaux des mails et des erreurs, et efface les coordonnées venant de Lydia 6 mois après chaque événement (les montants et les places sont conservés).
+
+## Essayer le suivi des paiements en préproduction
+
+Dans le terminal du conteneur (refusé en production) :
+
+```shell
+python manage.py demo_paiements
+```
+
+La commande crée une fausse soirée avec de faux inscrits et affiche l'adresse de son suivi. Y importer `cla_payment/demo/lydia-1.csv`, puis `cla_payment/demo/lydia-2.csv`, qui simule un export plus récent. `python manage.py demo_paiements --supprimer` efface le tout.
 
 ## Après un incident de sécurité
 
