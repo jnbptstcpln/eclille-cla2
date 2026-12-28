@@ -339,3 +339,36 @@ body .inline-group .tabular thead th {
     text-transform: none;
     font-weight: 600;
 }
+
+/* Bouton principal parmi les outils d'une page (ex. « Voir qui a payé ») : le seul rouge et le plus grand */
+body .object-tools:has(.cla-tool-main) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+
+body .object-tools:has(.cla-tool-main) li {
+    height: auto;
+    margin-left: 0;
+}
+
+body .object-tools .cla-tool-main {
+    margin-right: 6px;
+}
+
+body .object-tools .cla-tool-main a:link,
+body .object-tools .cla-tool-main a:visited {
+    padding: 8px 18px;
+    background: var(--cla-red);
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+body .object-tools .cla-tool-main a:hover,
+body .object-tools .cla-tool-main a:focus {
+    background: var(--cla-red-dark);
+}

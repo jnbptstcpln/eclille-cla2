@@ -31,9 +31,9 @@
                 <ul class="object-tools">
                     {% block object-tools-items %}
                         {% if has_change_permission %}
-                            <li>
+                            <li class="cla-tool-main">
                                 <a href="{% url "cla_payment:dashboard" "evenement" original.pk %}">
-                                    Paiements
+                                    Voir qui a payé
                                 </a>
                             </li>
                             <li>
