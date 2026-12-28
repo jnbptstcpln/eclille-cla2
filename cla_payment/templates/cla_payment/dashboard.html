@@ -43,6 +43,11 @@
                         <span class="pt-drop-hint">ou le glisser ici</span>
                     </label>
                     <button type="submit" class="pt-button pt-upload-button">Vérifier le fichier</button>
+                    {% if sources %}
+                        <p class="pt-more pt-muted">Mauvais fichier, ou mauvaise soirée ?
+                            {% for source in sources %}<a href="{% url 'cla_payment:remove' ticketing.kind event.pk source.pk %}">Retirer {% if sources|length > 1 %}« {{ source.name }} »{% else %}cet import{% endif %}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+                        </p>
+                    {% endif %}
                 </form>
             </details>
         {% endif %}

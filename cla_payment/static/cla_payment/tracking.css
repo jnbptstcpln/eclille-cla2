@@ -258,6 +258,9 @@ html[data-theme="dark"] .pt-tabs input:checked + span { border-color: var(--body
 .pt-drop input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .pt-auto .pt-upload-button { display: none; }
 
+.pt .pt-effects { padding-left: 20px; }
+.pt .pt-effects li { padding: 2px 0; list-style: disc; }
+
 /* Chiffres */
 .pt-figures { display: flex; flex-wrap: wrap; gap: 14px 28px; }
 .pt-figures dt { color: var(--body-quiet-color); font-weight: 400; }

@@ -15,7 +15,7 @@ from django.views.generic import TemplateView, View
 from cla_payment import csv_reader, services
 from cla_payment.models import Payment, PaymentImport, PaymentLog, PaymentSource
 from cla_payment.normalization import normalize_text
-from cla_payment.report import PAYMENT_GROUPS, Report, Status
+from cla_payment.report import PAYMENT_GROUPS, Report, Status, euros
 from cla_payment.ticketing import Ticketing
 
 MAX_FILE_SIZE = 2 * 1024 * 1024
@@ -252,6 +252,45 @@ class PreviewView(TrackingPage):
                 for key in (Status.PAID, Status.CHECK, Status.MISSING, Status.UNLINKED)
             ],
         }
+
+
+class RemoveView(TrackingPage):
+    """Retrait d'une billetterie Lydia importée par erreur, après confirmation."""
+
+    template_name = "cla_payment/remove.html"
+    title = "Retirer un import"
+
+    def get_source(self):
+        # Après l'effacement des coordonnées, le fichier ne pourrait plus être réimporté : retrait impossible
+        return PaymentSource.objects.filter(
+            **self.ticketing.link, pk=self.kwargs["source_pk"], synced_on__isnull=False, erased_on__isnull=True
+        ).first()
+
+    def missing(self):
+        messages.warning(self.request, "Cet import n'existe plus ou ne peut plus être retiré.")
+        return self.redirect_to("dashboard")
+
+    def get(self, request, *args, **kwargs):
+        source = self.get_source()
+        if source is None:
+            return self.missing()
+        return self.render_to_response(
+            self.get_context_data(source=source, stats=services.simulate_removal(source), **kwargs)
+        )
+
+    def post(self, request, *args, **kwargs):
+        source = self.get_source()
+        if source is None:
+            return self.missing()  # double clic
+        name = source.name
+        stats = services.remove_source(source)
+        message = (
+            f"Import « {name} » retiré : {stats['payments']} paiements ({euros(stats['total'])}). "
+            f"« A payé » décoché pour {stats['unmarked']} inscriptions."
+        )
+        services.log(self.ticketing, request.user, message)
+        messages.success(request, message)
+        return self.redirect_to("dashboard")
 
 
 class DetailPage(TrackingPage):

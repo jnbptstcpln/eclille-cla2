@@ -153,6 +153,33 @@ def purge_drafts():
         cancel_draft(draft)
 
 
+@transaction.atomic
+def remove_source(source):
+    """
+    Retire une billetterie Lydia importée par erreur, avec ses paiements et les décisions prises dessus.
+    « A payé » est décoché pour les inscriptions que seuls ces paiements réglaient.
+    """
+    ticketing = Ticketing.of(source)
+    payments = list(source.payments.all())
+    current = [payment for payment in payments if payment.removed_on is None]
+    stats = {
+        "payments": len(current),
+        "total": sum(payment.amount for payment in current),
+        "decisions": sum(payment.decision != Payment.Decision.AUTO for payment in payments),
+    }
+    source.delete()
+    _, stats["unmarked"] = update_paid_marks(ticketing)
+    return stats
+
+
+def simulate_removal(source):
+    """Résultat qu'aurait ce retrait : il est réellement effectué, puis annulé."""
+    with transaction.atomic():
+        stats = remove_source(PaymentSource.objects.get(pk=source.pk))
+        transaction.set_rollback(True)
+    return stats
+
+
 # --- Case « A payé » -------------------------------------------------------------------------------------------
 
 @transaction.atomic

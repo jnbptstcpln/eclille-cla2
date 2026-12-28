@@ -402,6 +402,55 @@ class PartyPagesTest(TestCase):
         self.client.post(self.url("preview", draft.pk), {"action": "cancel"})
         self.assertEqual(PaymentSource.objects.count(), 1)
 
+    def test_remove_import(self):
+        self.upload("lydia-1.csv")
+        self.confirm()
+        source = PaymentSource.objects.get()
+        tom = DancingPartyRegistration.objects.get(first_name="Tom")
+        payment = Payment.objects.get(first_name="Tom")
+        self.client.post(self.url("payment", payment.pk), {"action": "assign", "registration": tom.pk})
+        ticked = PaidMark.objects.count()
+        self.assertGreater(ticked, 1)
+        url = self.url("remove", source.pk)
+        self.assertContains(self.client.get(self.url("dashboard")), url)
+
+        # La page de confirmation annonce le résultat sans rien modifier
+        response = self.client.get(url)
+        self.assertContains(response, "Retirer 10 paiements")
+        self.assertEqual((response.context["stats"]["unmarked"], response.context["stats"]["decisions"]), (ticked, 1))
+        self.assertEqual((Payment.objects.count(), PaidMark.objects.count()), (10, ticked))
+
+        with patch.object(connections["default"].features, "can_defer_constraint_checks", False):  # comme MySQL
+            self.assertContains(self.client.post(url, follow=True), "retiré : 10 paiements")
+        for model in (PaymentSource, PaymentImport, Payment, PaidMark):
+            self.assertEqual(model.objects.count(), 0, model)
+        # Seule Zoé, cochée à la main, reste payée ; les inscriptions sont toutes là
+        paid = self.party.registrations.filter(paid=True).values_list("first_name", flat=True)
+        self.assertEqual(list(paid), ["Zoé"])
+        self.assertEqual(self.party.registrations.count(), 12)
+        self.assertContains(self.client.get(self.url("history")), "retiré : 10 paiements")
+
+        self.assertContains(self.client.post(url, follow=True), "existe plus")  # double clic
+        self.upload("lydia-1.csv")
+        self.assertContains(self.confirm(), "10 paiements importés")
+
+    def test_remove_one_of_two_ticketings(self):
+        self.upload("lydia-1.csv")
+        self.confirm()
+        ticked = PaidMark.objects.count()
+        other = PaymentSource.objects.create(party=self.party, name="Erreur", synced_on=timezone.now())
+        services.sync_payments(other, [PaymentRow("Inconnu", "Max", "", "max@example.com", "", Decimal(8), None)])
+        self.assertContains(self.client.get(self.url("dashboard")), "Retirer « Erreur »")
+        self.client.post(self.url("remove", other.pk))
+        self.assertEqual((Payment.objects.count(), PaidMark.objects.count()), (10, ticked))
+
+    def test_no_removal_once_erased(self):
+        self.upload("lydia-1.csv")
+        self.confirm()
+        PaymentSource.objects.update(erased_on=timezone.now())
+        self.client.post(self.url("remove", PaymentSource.objects.get().pk))
+        self.assertEqual(Payment.objects.count(), 10)
+
     def test_change_columns(self):
         self.upload("lydia-1.csv")
         draft = PaymentImport.objects.get()
@@ -493,7 +542,7 @@ class PartyPagesTest(TestCase):
         registration = self.party.registrations.first()
         pages = [
             self.url("dashboard"), self.url("history"), self.url("payment", payment.pk),
-            self.url("registration", registration.pk),
+            self.url("registration", registration.pk), self.url("remove", payment.source_id),
         ]
         # Administrateur d'une autre soirée seulement
         other = create_user("Autre", "Asso", "0600000003", is_staff=True)
@@ -511,6 +560,9 @@ class PartyPagesTest(TestCase):
             self.assertEqual(self.client.get(url).status_code, 404)
         url = reverse("cla_payment:payment", args=["soiree", other_party.pk, payment.pk])
         self.assertEqual(self.client.post(url, {"action": "dismiss"}).status_code, 404)
+        self.assertEqual(self.client.post(self.url("remove", payment.source_id)).status_code, 403)
+        self.client.post(reverse("cla_payment:remove", args=["soiree", other_party.pk, payment.source_id]))
+        self.assertEqual(Payment.objects.count(), 10)
 
         self.client.force_login(create_user("Simple", "Etudiant", "0600000004"))
         self.assertEqual(self.client.get(pages[0]).status_code, 302)

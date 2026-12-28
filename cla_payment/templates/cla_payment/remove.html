@@ -1,0 +1,30 @@
+{% extends "cla_payment/_layout.html" %}
+{% load payment %}
+
+{% block content %}
+<div class="pt pt-narrow">
+    <header class="pt-head">
+        <h1>Retirer cet import ?</h1>
+        <p class="pt-muted">« {{ source }} », importée dans {{ event }}</p>
+    </header>
+    <section class="pt-card">
+        <h2>Ce qui va se passer</h2>
+        <dl class="pt-figures">
+            <div><dt>Paiements retirés</dt><dd>{{ stats.payments }}</dd></div>
+            <div><dt>Total</dt><dd>{{ stats.total|euros }}</dd></div>
+            <div><dt>« A payé » décochés</dt><dd>{{ stats.unmarked }}</dd></div>
+        </dl>
+        <ul class="pt-more pt-effects">
+            {% if stats.decisions %}<li>{{ stats.decisions }} choix fait{{ stats.decisions|pluralize }} à la main sur ces paiements (associé, mis de côté…) {{ stats.decisions|pluralize:"sera perdu,seront perdus" }}.</li>{% endif %}
+            <li>Les personnes cochées « A payé » à la main, sans passer par Lydia, restent cochées.</li>
+            <li>Les inscriptions ne sont pas supprimées, et rien ne change sur Lydia.</li>
+            <li>Pour revenir en arrière, il faudra importer à nouveau le fichier.</li>
+        </ul>
+    </section>
+    <form method="post" class="pt-actions">
+        {% csrf_token %}
+        <button type="submit" class="pt-button">Retirer {{ stats.payments }} paiement{{ stats.payments|pluralize }}</button>
+        <a class="pt-button pt-secondary" href="{{ dashboard_url }}">Annuler</a>
+    </form>
+</div>
+{% endblock %}
